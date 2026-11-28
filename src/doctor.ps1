@@ -44,6 +44,22 @@ function Write-DoctorSection {
 # Sections
 # ---------------------------------------------------------------------------
 
+function Get-DoctorTool {
+    param([string]$Id)
+    Resolve-MuxxToolCommand (Find-MuxxTool $Id)
+}
+
+function Write-DoctorToolLocation {
+    param([string]$Name, $Command)
+    if ($Command.OnPath) {
+        Add-DoctorPass "$Name is on PATH"
+    } elseif ($Command.Repairable) {
+        Add-DoctorWarn "$Name is installed outside PATH ($($Command.Source))" "muxx repair --path --dry-run"
+    } else {
+        Add-DoctorWarn "$Name is installed outside PATH ($($Command.Source)); manual review required"
+    }
+}
+
 function Invoke-DoctorPathSection {
     Write-DoctorSection "PATH"
 
@@ -57,11 +73,10 @@ function Invoke-DoctorPathSection {
         Add-DoctorFail "MUXX directory not in PATH"
     }
 
-    # Show only tools that are actually on PATH
-    foreach ($toolId in @("git", "php", "node", "python", "docker")) {
-        $cmd = Get-Command "$toolId.exe" -ErrorAction SilentlyContinue
-        if (-not $cmd) { $cmd = Get-Command $toolId -ErrorAction SilentlyContinue }
-        if ($cmd) { Add-DoctorPass "$toolId executable resolved" }
+    foreach ($toolId in @("python", "ripgrep", "msbuild")) {
+        $tool = Find-MuxxTool $toolId
+        $cmd = Resolve-MuxxToolCommand $tool
+        if ($cmd) { Write-DoctorToolLocation $tool.Name $cmd }
     }
 
     # Duplicate PATH entries
@@ -77,28 +92,19 @@ function Invoke-DoctorPathSection {
 function Invoke-DoctorPhpSection {
     Write-DoctorSection "PHP"
 
-    $phpCmd = Get-Command "php.exe" -ErrorAction SilentlyContinue
-    if (-not $phpCmd) { $phpCmd = Get-Command "php" -ErrorAction SilentlyContinue }
+    $phpCmd = Get-DoctorTool "php"
 
     if ($phpCmd) {
-        Add-DoctorPass "PHP is executable"
+        Write-DoctorToolLocation "PHP" $phpCmd
 
         # Composer
-        $composerCmd = Get-Command "composer" -ErrorAction SilentlyContinue
+        $composerCmd = Get-DoctorTool "composer"
         if ($composerCmd) {
-            Add-DoctorPass "Composer is available"
+            Write-DoctorToolLocation "Composer" $composerCmd
         } else {
             Add-DoctorFail "Composer not found" "muxx install composer"
         }
 
-        # PHP dir in current session PATH
-        $phpDir    = Split-Path -Parent $phpCmd.Source
-        $pathParts = @($env:Path -split ";" | Where-Object { $_ })
-        if ($pathParts -contains $phpDir) {
-            Add-DoctorPass "PHP directory is in current session PATH"
-        } else {
-            Add-DoctorWarn "PHP directory not visible in current session PATH"
-        }
     } else {
         Add-DoctorFail "PHP not found" "muxx install php"
     }
@@ -107,17 +113,15 @@ function Invoke-DoctorPhpSection {
 function Invoke-DoctorNodeSection {
     Write-DoctorSection "NODE.JS"
 
-    $nodeCmd = Get-Command "node.exe" -ErrorAction SilentlyContinue
-    if (-not $nodeCmd) { $nodeCmd = Get-Command "node" -ErrorAction SilentlyContinue }
+    $nodeCmd = Get-DoctorTool "node"
 
     if ($nodeCmd) {
-        Add-DoctorPass "Node.js is executable"
+        Write-DoctorToolLocation "Node.js" $nodeCmd
 
-        $npmCmd = Get-Command "npm.cmd" -ErrorAction SilentlyContinue
-        if (-not $npmCmd) { $npmCmd = Get-Command "npm" -ErrorAction SilentlyContinue }
+        $npmCmd = Get-DoctorTool "npm"
 
         if ($npmCmd) {
-            Add-DoctorPass "npm is executable"
+            Write-DoctorToolLocation "npm" $npmCmd
 
             # npm should live in the same directory as node
             $nodeDir = Split-Path -Parent $nodeCmd.Source
@@ -138,19 +142,18 @@ function Invoke-DoctorNodeSection {
 function Invoke-DoctorDockerSection {
     Write-DoctorSection "DOCKER"
 
-    $dockerCmd = Get-Command "docker.exe" -ErrorAction SilentlyContinue
-    if (-not $dockerCmd) { $dockerCmd = Get-Command "docker" -ErrorAction SilentlyContinue }
+    $dockerCmd = Get-DoctorTool "docker"
 
     if ($dockerCmd) {
-        Add-DoctorPass "Docker is available"
+        Write-DoctorToolLocation "Docker" $dockerCmd
     } else {
         Add-DoctorFail "Docker not found" "muxx install docker"
     }
 
     # WSL
-    $wslCmd = Get-Command "wsl.exe" -ErrorAction SilentlyContinue
+    $wslCmd = Get-DoctorTool "wsl"
     if ($wslCmd) {
-        Add-DoctorPass "WSL installed"
+        Write-DoctorToolLocation "WSL" $wslCmd
         if (-not $dockerCmd) {
             Add-DoctorWarn "Docker can be installed, prerequisites look good"
         }
@@ -162,15 +165,14 @@ function Invoke-DoctorDockerSection {
 function Invoke-DoctorGitSection {
     Write-DoctorSection "GIT"
 
-    $gitCmd = Get-Command "git.exe" -ErrorAction SilentlyContinue
-    if (-not $gitCmd) { $gitCmd = Get-Command "git" -ErrorAction SilentlyContinue }
+    $gitCmd = Get-DoctorTool "git"
 
     if ($gitCmd) {
-        Add-DoctorPass "Git is executable"
+        Write-DoctorToolLocation "Git" $gitCmd
 
         # user.name
         try {
-            $name = (& git config --global user.name 2>$null)
+            $name = (& $gitCmd.Source config --global user.name 2>$null)
             if ($name) {
                 Add-DoctorPass "User name configured ($name)"
             } else {
@@ -182,7 +184,7 @@ function Invoke-DoctorGitSection {
 
         # user.email
         try {
-            $email = (& git config --global user.email 2>$null)
+            $email = (& $gitCmd.Source config --global user.email 2>$null)
             if ($email) {
                 Add-DoctorPass "User email configured ($email)"
             } else {
@@ -315,7 +317,7 @@ function Invoke-MuxxDoctor {
         Write-Host ""
         Write-Host "Recommended fixes:" -ForegroundColor DarkGray
         Write-Host ""
-        foreach ($fix in $script:_DocFixes) {
+        foreach ($fix in ($script:_DocFixes | Select-Object -Unique)) {
             Write-Host "  $fix" -ForegroundColor Cyan
         }
     }

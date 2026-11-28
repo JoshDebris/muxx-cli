@@ -36,6 +36,10 @@ Use `muxx repair --path --dry-run` to preview discovered directories,
 `muxx repair --path --yes` to apply them to your User PATH, and
 `muxx repair --path --undo` to restore the latest backup in
 `~/.muxx/backups`. Undo checks for intervening User PATH changes before restoring.
+MUXX keeps existing PATH entries and skips a directory if it would expose a
+command name already supplied by another permanent PATH directory. The preview
+names the conflicting command and its location. For conflicts limited to the
+current session, MUXX can update User PATH while preserving the active session.
 MSBuild and tools with multiple candidate directories require manual review.
 
 To update the current PowerShell session as well, run
@@ -43,6 +47,37 @@ To update the current PowerShell session as well, run
 `& .\muxx.ps1 repair --path --undo` from the MUXX directory.
 The `muxx.cmd` launcher runs in a child process. Open a new terminal to pick up
 its User PATH changes.
+
+## Analyze and clean PATH
+
+- Run `muxx path` or `muxx path --check` to inspect Machine, User and Process PATH.
+- Run `muxx path --clean --dry-run` to preview User PATH removals.
+- Run `muxx path --clean --yes` to apply the cleanup and save a JSON backup
+  under `~/.muxx/backups`. Run `muxx path --undo` to restore the latest User
+  cleanup if its result still matches the current User PATH.
+- Add `--machine` to a cleanup or undo command to target Machine PATH. Preview
+  works without elevation. Applying or undoing Machine changes needs an
+  administrator terminal.
+
+Cleanup preserves the exact spelling and order of the entries it keeps. User
+cleanup removes verified duplicates already in Machine PATH and confirmed
+invalid local directories. Network paths, unavailable or removable drives,
+unresolved variables and paths with unknown access stay for manual review.
+Review the preview before applying. The running Process PATH is read-only
+for this command. Open a new terminal after an apply or undo.
+
+## Portable Cmder tools
+
+MUXX looks for Cmder using CMDER_ROOT, ConEmu, the launcher, uninstall entries
+and common portable or per-user installation locations. Check, where, doctor and
+PATH repair share the same discovery rules. A tool already on PATH takes
+precedence. A discovered tool outside PATH is reported as a warning.
+
+For bundled Git, MUXX prefers Git for Windows' cmd directory. For tools such as
+ripgrep, it proposes the directory containing the executable in Cmder's bin
+tree. MUXX can add those individual directories to User PATH even when they are
+already available in the current Cmder session. Git's MinGW directories require
+manual review, and the rest of Cmder's shell environment is left to Cmder.
 
 ## Design Principles
 

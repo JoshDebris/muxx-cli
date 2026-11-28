@@ -10,7 +10,7 @@ $originalProgramFilesX86=${env:ProgramFiles(x86)}
 $script:pathCommand=$null
 $script:calls=0
 function Get-Command {
-    param([string]$Name,$ErrorAction)
+    param([string]$Name,$ErrorAction,$CommandType)
     if($Name -eq "MSBuild.exe"){return $script:pathCommand}
     Microsoft.PowerShell.Core\Get-Command $Name -ErrorAction SilentlyContinue
 }

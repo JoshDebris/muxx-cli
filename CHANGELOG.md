@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.6
+
+- Analyze Machine, User and Process PATH separately, including duplicates and unavailable entries.
+- Preview, back up, clean and undo User PATH changes. Machine cleanup requires an explicit scope and elevation.
+- Keep entries that cannot be safely verified, including network and unavailable-volume paths.
+
+## 1.0.5
+
+- Use shared tool discovery in check, where, doctor, and PATH repair.
+- Detect portable Cmder tools outside a Cmder session and prefer bundled Git's cmd directory.
+- Report command-name conflicts before changing PATH and skip conflicting directories.
+- Launch Windows PowerShell by its system path when running muxx.cmd.
+
 ## 1.0.4
 
 - Add User PATH repair with preview, backups and undo.
