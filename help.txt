@@ -9,6 +9,9 @@ Usage:
   muxx doc              Generate environment report (muxx-environment.md)
   muxx doctor           Run detailed environment diagnostics & fixes
   muxx where <tool>     Show tool location and PATH info
+  muxx repair --path --dry-run  Preview User PATH repairs
+  muxx repair --path --yes      Apply repairs and back up User PATH
+  muxx repair --path --undo     Undo the latest PATH repair
   muxx info             Show debug info (version, files, PATH, PS version)
   muxx version          Show MUXX-CLI version
   muxx help             Show this help

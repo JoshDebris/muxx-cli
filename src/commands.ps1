@@ -159,6 +159,7 @@ function Invoke-MuxxCommand {
         "update"{Invoke-MuxxUpdate}
         "doc"{Invoke-MuxxDoc}
         "doctor"{Invoke-MuxxDoctor}
+        "repair"{Invoke-MuxxPathRepair $Arguments}
         "where"{Invoke-MuxxWhereCommand $Arguments}
         "help"{Show-MuxxHelp}
         "--help"{Show-MuxxHelp}

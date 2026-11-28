@@ -47,7 +47,8 @@ function Resolve-MuxxToolCommand {
         $packageDirs=@(Get-ChildItem -LiteralPath $wingetPackages -Directory -Filter "$($Tool.WingetId)_*" -ErrorAction SilentlyContinue)
         $commandBase=[IO.Path]::GetFileNameWithoutExtension($Tool.Command)
         foreach($packageDir in $packageDirs){
-            $candidate=Get-ChildItem -LiteralPath $packageDir.FullName -File -Filter "$commandBase*.exe" -Recurse -ErrorAction SilentlyContinue|Select-Object -First 1
+            $candidate=Get-ChildItem -LiteralPath $packageDir.FullName -File -Filter "$commandBase.*" -Recurse -ErrorAction SilentlyContinue|
+                Where-Object Name -In $names|Select-Object -First 1
             if($candidate){return [pscustomobject]@{Source=$candidate.FullName;OnPath=$false}}
         }
     }
@@ -73,6 +74,12 @@ function Test-MuxxTool {
 }
 function Find-MuxxToolLocations {
     param([hashtable]$Tool)
+    $names=@($Tool.Command)
+    $filter=$Tool.Command
+    if(-not [IO.Path]::GetExtension($Tool.Command)){
+        $names+=@("$($Tool.Command).exe","$($Tool.Command).cmd","$($Tool.Command).bat")
+        $filter="$($Tool.Command).*"
+    }
     $checked=@("PATH","Winget links","Winget package directories")
     if($Tool.Id -eq "msbuild"){$checked+="Visual Studio Installer (vswhere)"}
     $found=@()
@@ -100,10 +107,10 @@ function Find-MuxxToolLocations {
                 $path=($path -replace '^"([^"]+)".*','$1').Trim()
                 if(Test-Path -LiteralPath $path){
                     $item=Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
-                    if($item -and -not $item.PSIsContainer -and $item.Name -eq $Tool.Command){$found+=[pscustomobject]@{Source="Registry";Path=$item.FullName}}
+                    if($item -and -not $item.PSIsContainer -and $item.Name -in $names){$found+=[pscustomobject]@{Source="Registry";Path=$item.FullName}}
                     if($item -and $item.PSIsContainer){
-                        $candidate=Get-ChildItem -LiteralPath $item.FullName -Filter $Tool.Command -Recurse -Depth 5 -ErrorAction SilentlyContinue|Select-Object -First 1
-                        if($candidate){$found+=[pscustomobject]@{Source="Registry";Path=$candidate.FullName}}
+                        Get-ChildItem -LiteralPath $item.FullName -File -Filter $filter -Recurse -Depth 5 -ErrorAction SilentlyContinue|
+                            Where-Object Name -In $names|ForEach-Object { $found+=[pscustomobject]@{Source="Registry";Path=$_.FullName} }
                     }
                 }
             }
@@ -123,8 +130,8 @@ function Find-MuxxToolLocations {
         }|Select-Object -ExpandProperty FullName)
     }
     foreach($root in ($roots|Where-Object{$_}|Select-Object -Unique)){
-        $candidate=Get-ChildItem -LiteralPath $root -Filter $Tool.Command -Recurse -Depth 5 -ErrorAction SilentlyContinue|Select-Object -First 1
-        if($candidate){$found+=[pscustomobject]@{Source="Common install locations";Path=$candidate.FullName}}
+        Get-ChildItem -LiteralPath $root -File -Filter $filter -Recurse -Depth 5 -ErrorAction SilentlyContinue|
+            Where-Object Name -In $names|ForEach-Object { $found+=[pscustomobject]@{Source="Common install locations";Path=$_.FullName} }
     }
 
     [pscustomobject]@{

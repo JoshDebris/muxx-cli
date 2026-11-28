@@ -14,6 +14,7 @@ muxx update
 muxx doc
 muxx doctor
 muxx where php
+muxx repair --path --dry-run
 muxx help
 ```
 
@@ -28,6 +29,20 @@ iex (irm https://raw.githubusercontent.com/JoshDebris/muxx-cli/main/install.ps1)
 ```powershell
 iex (irm https://raw.githubusercontent.com/JoshDebris/muxx-cli/main/uninstall.ps1)
 ```
+
+## Repair PATH
+
+Use `muxx repair --path --dry-run` to preview discovered directories,
+`muxx repair --path --yes` to apply them to your User PATH, and
+`muxx repair --path --undo` to restore the latest backup in
+`~/.muxx/backups`. Undo checks for intervening User PATH changes before restoring.
+MSBuild and tools with multiple candidate directories require manual review.
+
+To update the current PowerShell session as well, run
+`& .\muxx.ps1 repair --path --yes` or
+`& .\muxx.ps1 repair --path --undo` from the MUXX directory.
+The `muxx.cmd` launcher runs in a child process. Open a new terminal to pick up
+its User PATH changes.
 
 ## Design Principles
 
