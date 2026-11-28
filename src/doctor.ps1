@@ -6,38 +6,34 @@ $script:_DocWarnings = 0
 $script:_DocProblems = 0
 $script:_DocFixes    = [System.Collections.Generic.List[string]]::new()
 
-# Unicode symbols computed at runtime to avoid source-file encoding issues
-$script:_DocSymPass  = [char]0x2713   # checkmark
-$script:_DocSymFail  = [char]0x2717   # ballot x
-
 function Add-DoctorPass {
     param([string]$Text)
-    Write-Host "  $($script:_DocSymPass) " -ForegroundColor Green -NoNewline
-    Write-Host $Text
+    Write-MuxxLine "$(Get-MuxxGlyph Success) " -ForegroundColor Green -NoNewline
+    Write-MuxxLine $Text
     $script:_DocPassed++
 }
 
 function Add-DoctorWarn {
     param([string]$Text, [string]$Fix = "")
-    Write-Host "  ! " -ForegroundColor Yellow -NoNewline
-    Write-Host $Text
+    Write-MuxxLine "! " -ForegroundColor DarkYellow -NoNewline
+    Write-MuxxLine $Text
     $script:_DocWarnings++
     if ($Fix) { [void]$script:_DocFixes.Add($Fix) }
 }
 
 function Add-DoctorFail {
     param([string]$Text, [string]$Fix = "")
-    Write-Host "  $($script:_DocSymFail) " -ForegroundColor Red -NoNewline
-    Write-Host $Text
+    Write-MuxxLine "$(Get-MuxxGlyph Error) " -ForegroundColor Red -NoNewline
+    Write-MuxxLine $Text
     $script:_DocProblems++
     if ($Fix) { [void]$script:_DocFixes.Add($Fix) }
 }
 
-function Write-DoctorSection {
-    param([string]$Title)
-    Write-Host ""
-    Write-Host $Title.ToUpperInvariant() -ForegroundColor Cyan
-    Write-MuxxRule
+function Add-DoctorMissing {
+    param([string]$Text, [string]$Fix, [switch]$Optional)
+    Write-MuxxLine "$(Get-MuxxGlyph Missing) $Text" -ForegroundColor Yellow
+    if ($Optional) { $script:_DocWarnings++ } else { $script:_DocProblems++ }
+    if ($Fix) { [void]$script:_DocFixes.Add($Fix) }
 }
 
 # ---------------------------------------------------------------------------
@@ -61,7 +57,7 @@ function Write-DoctorToolLocation {
 }
 
 function Invoke-DoctorPathSection {
-    Write-DoctorSection "PATH"
+    Write-MuxxSection "PATH"
 
     $muxxDir   = $script:MuxxRoot
     $pathParts = @($env:Path -split ";" | Where-Object { $_ })
@@ -90,7 +86,7 @@ function Invoke-DoctorPathSection {
 }
 
 function Invoke-DoctorPhpSection {
-    Write-DoctorSection "PHP"
+    Write-MuxxSection "PHP"
 
     $phpCmd = Get-DoctorTool "php"
 
@@ -102,16 +98,16 @@ function Invoke-DoctorPhpSection {
         if ($composerCmd) {
             Write-DoctorToolLocation "Composer" $composerCmd
         } else {
-            Add-DoctorFail "Composer not found" "muxx install composer"
+            Add-DoctorMissing "Composer not found" "muxx install composer"
         }
 
     } else {
-        Add-DoctorFail "PHP not found" "muxx install php"
+        Add-DoctorMissing "PHP not found" "muxx install php"
     }
 }
 
 function Invoke-DoctorNodeSection {
-    Write-DoctorSection "NODE.JS"
+    Write-MuxxSection "NODE.JS"
 
     $nodeCmd = Get-DoctorTool "node"
 
@@ -132,22 +128,22 @@ function Invoke-DoctorNodeSection {
                 Add-DoctorWarn "npm path differs from node path (may indicate multiple Node installs)"
             }
         } else {
-            Add-DoctorFail "npm not found" "Reinstall Node.js from nodejs.org"
+            Add-DoctorMissing "npm not found" "Reinstall Node.js from nodejs.org"
         }
     } else {
-        Add-DoctorFail "Node.js not found" "muxx install node"
+        Add-DoctorMissing "Node.js not found" "muxx install node"
     }
 }
 
 function Invoke-DoctorDockerSection {
-    Write-DoctorSection "DOCKER"
+    Write-MuxxSection "DOCKER"
 
     $dockerCmd = Get-DoctorTool "docker"
 
     if ($dockerCmd) {
         Write-DoctorToolLocation "Docker" $dockerCmd
     } else {
-        Add-DoctorFail "Docker not found" "muxx install docker"
+        Add-DoctorMissing "Docker not found" "muxx install docker"
     }
 
     # WSL
@@ -158,12 +154,12 @@ function Invoke-DoctorDockerSection {
             Add-DoctorWarn "Docker can be installed, prerequisites look good"
         }
     } else {
-        Add-DoctorWarn "WSL not found (recommended for Docker on Windows)"
+        Add-DoctorMissing "WSL not found (recommended for Docker on Windows)" -Optional
     }
 }
 
 function Invoke-DoctorGitSection {
-    Write-DoctorSection "GIT"
+    Write-MuxxSection "GIT"
 
     $gitCmd = Get-DoctorTool "git"
 
@@ -194,12 +190,12 @@ function Invoke-DoctorGitSection {
             Add-DoctorWarn "Could not read git user.email"
         }
     } else {
-        Add-DoctorFail "Git not found" "muxx install git"
+        Add-DoctorMissing "Git not found" "muxx install git"
     }
 }
 
 function Invoke-DoctorPowerShellSection {
-    Write-DoctorSection "POWERSHELL"
+    Write-MuxxSection "POWERSHELL"
 
     $ver = $PSVersionTable.PSVersion
     if ($ver.Major -ge 7) {
@@ -234,7 +230,7 @@ function Invoke-DoctorPowerShellSection {
 }
 
 function Invoke-DoctorMuxxSection {
-    Write-DoctorSection "MUXX"
+    Write-MuxxSection "MUXX"
 
     $dir = $script:MuxxRoot
 
@@ -290,9 +286,6 @@ function Invoke-MuxxDoctor {
     $script:_DocFixes    = [System.Collections.Generic.List[string]]::new()
 
     Write-MuxxHeader "Environment Doctor"
-    $stethoscope = [char]::ConvertFromUtf32(0x1FA7A)
-    Write-Host "muxx is examining your setup... $stethoscope" -ForegroundColor DarkGray
-
     Invoke-DoctorPathSection
     Invoke-DoctorPhpSection
     Invoke-DoctorNodeSection
@@ -303,25 +296,15 @@ function Invoke-MuxxDoctor {
 
     # Diagnosis summary
     $sw.Stop()
-    Write-DoctorSection "DIAGNOSIS"
-    Write-Host ("Passed".PadRight(20))   -ForegroundColor DarkGray -NoNewline; Write-Host $script:_DocPassed   -ForegroundColor Green
-    Write-Host ("Warnings".PadRight(20)) -ForegroundColor DarkGray -NoNewline; Write-Host $script:_DocWarnings -ForegroundColor Yellow
-    Write-Host ("Problems".PadRight(20)) -ForegroundColor DarkGray -NoNewline
-    if ($script:_DocProblems -gt 0) {
-        Write-Host $script:_DocProblems -ForegroundColor Red
-    } else {
-        Write-Host $script:_DocProblems
-    }
+    Write-MuxxSection "Diagnosis"
+    Write-MuxxLine "$script:_DocPassed passed  /  $script:_DocWarnings warnings  /  $script:_DocProblems problems"
 
     if ($script:_DocFixes.Count -gt 0) {
-        Write-Host ""
-        Write-Host "Recommended fixes:" -ForegroundColor DarkGray
-        Write-Host ""
+        Write-MuxxSection "Recommended fixes"
         foreach ($fix in ($script:_DocFixes | Select-Object -Unique)) {
-            Write-Host "  $fix" -ForegroundColor Cyan
+            Write-MuxxLine "  $fix" -ForegroundColor Cyan
         }
     }
 
-    Write-Host ""
-    Write-Host ("Doctor completed in {0:N2} seconds." -f $sw.Elapsed.TotalSeconds) -ForegroundColor DarkGray
+    Write-MuxxLine ("Doctor completed in {0:N2} seconds." -f $sw.Elapsed.TotalSeconds) -ForegroundColor DarkGray
 }

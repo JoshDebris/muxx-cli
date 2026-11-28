@@ -13,23 +13,18 @@ function Invoke-MuxxUpdate {
     $dir        = $script:MuxxRoot
     $current    = $script:MuxxVersion
 
-    Write-Host ""
-    Write-Host ("Current version".PadRight(20)) -ForegroundColor DarkGray -NoNewline
-    Write-Host "v$current"
-
-    Write-Host ("Checking GitHub...".PadRight(20)) -ForegroundColor DarkGray -NoNewline
+    Write-MuxxHeader "Update"
+    Write-MuxxKeyValue "Current version" "v$current"
     $latest = Get-MuxxLatestVersion
-    Write-Host "v$latest"
-    Write-Host ""
+    Write-MuxxKeyValue "Latest release" "v$latest"
 
-    $pass = [char]0x2713
+    $pass = Get-MuxxGlyph Success
     if ($current -eq $latest) {
-        Write-Host "$pass Already up to date." -ForegroundColor Green
+        Write-MuxxLine "$pass Already up to date." -ForegroundColor Green
         return
     }
 
-    Write-Host "Updating MUXX..." -ForegroundColor Yellow
-    Write-Host ""
+    Write-MuxxLine "Updating MUXX..." -ForegroundColor DarkCyan
 
     if ($latest -notmatch '^\d+\.\d+\.\d+$') {
         throw "Invalid release version: $latest"
@@ -132,8 +127,6 @@ function Invoke-MuxxUpdate {
         $updateLock.Dispose()
     }
 
-    Write-Host "$pass Files updated" -ForegroundColor Green
-    Write-Host ""
-    Write-Host "MUXX-CLI updated to v$latest" -ForegroundColor Cyan
-    Write-Host "Open a new terminal to use the updated version." -ForegroundColor DarkGray
+    Write-MuxxLine "$pass MUXX-CLI updated to v$latest" -ForegroundColor Green
+    Write-MuxxLine "Open a new terminal to use the updated version." -ForegroundColor DarkGray
 }

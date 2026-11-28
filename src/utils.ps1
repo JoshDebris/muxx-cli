@@ -41,7 +41,7 @@ function Invoke-MuxxInteractiveProcess {
     $prevEncoding=[Console]::OutputEncoding
     try{
         [Console]::OutputEncoding=[System.Text.Encoding]::UTF8
-        & $FilePath @Arguments|ForEach-Object{Write-Host $_}
+        & $FilePath @Arguments|ForEach-Object{Write-MuxxLine $_}
         $exitCode=$LASTEXITCODE
         Write-Output -NoEnumerate ([pscustomobject]@{Success=($exitCode -eq 0);ExitCode=$exitCode;Error=""})
     }catch{
@@ -80,22 +80,22 @@ function Read-MuxxYesNo {
 function Read-MuxxVersionChoice {
     param([string]$ToolName,[array]$Versions)
     if(-not(Test-MuxxInteractive)){return $Versions[0]}
-    Write-Host ""
-    Write-Host "Which version of $ToolName do you want to install?" -ForegroundColor Cyan
-    Write-Host ""
+    Write-MuxxLine ""
+    Write-MuxxLine "Which version of $ToolName do you want to install?" -ForegroundColor Cyan
+    Write-MuxxLine ""
     for($i=0;$i -lt $Versions.Count;$i++){
         $label=$Versions[$i].Label
-        $suffix=if($i -eq 0){"  ← recommended"}else{""}
-        Write-Host ("  [{0}] {1}{2}" -f ($i+1),$label,$suffix)
+        $suffix=if($i -eq 0){"  (recommended)"}else{""}
+        Write-MuxxLine ("  [{0}] {1}{2}" -f ($i+1),$label,$suffix)
     }
-    Write-Host ""
+    Write-MuxxLine ""
     $choice=Read-Host "Enter number [1]"
     if([string]::IsNullOrWhiteSpace($choice)){return $Versions[0]}
     $n=0
     if([int]::TryParse($choice.Trim(),[ref]$n) -and $n -ge 1 -and $n -le $Versions.Count){
         return $Versions[$n-1]
     }
-    Write-Host "Invalid choice, using recommended version." -ForegroundColor Yellow
+    Write-MuxxLine "Invalid choice, using recommended version." -ForegroundColor Yellow
     return $Versions[0]
 }
 function Get-MuxxSystemSummary {

@@ -13,9 +13,7 @@ function Invoke-MuxxDoc {
         $OutputPath = Join-Path (Get-Location) "muxx-environment.md"
     }
 
-    Write-Host ""
-    Write-Host "Generating environment report..." -ForegroundColor DarkGray
-    Write-Host ""
+    Write-MuxxHeader "Environment Report"
 
     $sys     = Get-MuxxSystemSummary
     $tools   = @(Get-MuxxToolRegistry)
@@ -73,8 +71,6 @@ function Invoke-MuxxDoc {
     $content = $sb.ToString()
     [System.IO.File]::WriteAllText($OutputPath, $content, [System.Text.Encoding]::UTF8)
 
-    Write-Host ""
-    Write-Host "muxx-environment.md" -ForegroundColor Cyan -NoNewline
-    Write-Host " written." -ForegroundColor Green
-    Write-Host $OutputPath -ForegroundColor DarkGray
+    Write-MuxxSection "Report"
+    Write-MuxxKeyValue "Written" $OutputPath -ForegroundColor Green
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7
+
+- Unify terminal headers, status tables, summaries, and the environment coverage bar.
+- Use a single updating progress line in interactive terminals and plain text when redirected.
+- Add ASCII and color controls, and standalone JSON output for check, where, and PATH analysis.
+
 ## 1.0.6
 
 - Preserve the installed batch launcher during self-updates so cmd.exe can finish reading it.

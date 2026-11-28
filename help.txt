@@ -1,4 +1,4 @@
-Usage:
+Usage
   muxx                  Run quick environment check
   muxx check <tool...>  Check one or more specific tools
   muxx check --all      Check all known tools
@@ -18,10 +18,16 @@ Usage:
   muxx version          Show MUXX-CLI version
   muxx help             Show this help
 
-Quick-check tools (shown by default):
+Output options
+  --color                Enable colors in a terminal even if NO_COLOR is set
+  --no-color             Disable terminal colors (also honors NO_COLOR)
+  --ascii                Use ASCII status symbols and coverage bar
+  --json                 Emit JSON for the quick check, check, where, or path --check
+
+Quick-check tools
   git node npm python pip uv php composer cmake code winget curl
 
-All available tools:
+All available tools
   git node npm python pip pipx uv poetry php composer
   rust cargo go java dotnet
   cmake ninja make msbuild gcc clang

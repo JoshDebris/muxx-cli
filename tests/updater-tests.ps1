@@ -1,5 +1,6 @@
 #requires -version 5.1
 $ErrorActionPreference = "Stop"
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "src\output.ps1")
 . (Join-Path (Split-Path -Parent $PSScriptRoot) "src\updater.ps1")
 
 function Get-MuxxLatestVersion { "1.0.5" }

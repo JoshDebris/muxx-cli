@@ -16,6 +16,7 @@ Copy-Item (Join-Path $root "src\*.ps1") (Join-Path $tmp "src")
 if($LASTEXITCODE -ne 0){throw "Smoke test failed: muxx.cmd help"}
 
 # Package-less special cases must stop before the generic Winget path.
+. (Join-Path $root "src\output.ps1")
 . (Join-Path $root "src\utils.ps1")
 . (Join-Path $root "src\installer.ps1")
 function Test-MuxxWinget { throw "Winget must not be called for package-less tools" }

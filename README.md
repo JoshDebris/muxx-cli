@@ -79,6 +79,23 @@ tree. MUXX can add those individual directories to User PATH even when they are
 already available in the current Cmder session. Git's MinGW directories require
 manual review, and the rest of Cmder's shell environment is left to Cmder.
 
+## Terminal output
+
+MUXX uses native PowerShell console colors. Cyan accents the header and
+coverage bar, green marks installed tools, yellow marks missing tools,
+dark yellow marks warnings, and red marks errors.
+
+The terminal UI automatically uses plain text for redirected output or a
+non-interactive host. Use `--no-color` or set `NO_COLOR=1` to disable
+MUXX colors. Use `--color` to override `NO_COLOR` in an interactive terminal.
+`--no-color` takes precedence if both flags are supplied. Use `--ascii` to
+force ASCII status markers and coverage bars.
+
+For scripting, `muxx --json`, `muxx check --all --json`,
+`muxx where git --json`, and `muxx path --check --json` each emit a single
+JSON document on stdout. JSON mode skips visual output and interactive install
+offers. Failed JSON commands emit a JSON error and keep their failure exit code.
+
 ## Design Principles
 
 - Runs on every Windows machine.

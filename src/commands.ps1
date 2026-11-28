@@ -110,7 +110,7 @@ function Invoke-MuxxPathUndo {
     [Environment]::SetEnvironmentVariable("Path", $session, "Process")
     $archiveName = $file.BaseName + ".undone.json"
     Rename-Item -LiteralPath $file.FullName -NewName $archiveName
-    Write-Host "User PATH restored. Backup retained at $(Join-Path $BackupDirectory $archiveName)"
+    Write-MuxxLine "User PATH restored. Backup retained at $(Join-Path $BackupDirectory $archiveName)"
 }
 
 function Invoke-MuxxPathRepair {
@@ -155,7 +155,7 @@ function Invoke-MuxxPathRepair {
             $directories = @($locations | ForEach-Object { Split-Path -LiteralPath $_.Source } | Sort-Object -Unique)
             if ($directories.Count -ne 1 -or $directories[0] -match '[;%]' -or
                 @($locations | Where-Object { -not $_.Repairable }).Count) {
-                Write-Host ("[!] {0,-14} Manual review required" -f $tool.Name)
+                Write-MuxxLine ("[!] {0,-14} Manual review required" -f $tool.Name) -ForegroundColor Yellow
                 $skipped++
                 continue
             }
@@ -189,12 +189,12 @@ function Invoke-MuxxPathRepair {
             }
             if ($userConflicts.Count -or ($sessionConflicts.Count -and -not $addToUser)) {
                 $conflicts = @($userConflicts + $sessionConflicts | Sort-Object -Unique)
-                Write-Host ("[!] {0,-14} Possible command conflict; skipped {1} ({2})" -f $tool.Name, $directory, ($conflicts -join "; "))
+                Write-MuxxLine ("[!] {0,-14} Possible command conflict; skipped {1} ({2})" -f $tool.Name, $directory, ($conflicts -join "; ")) -ForegroundColor Yellow
                 $skipped++
                 continue
             }
             if ($sessionConflicts.Count) {
-                Write-Host ("[!] {0,-14} Possible command conflict; User PATH only ({1})" -f $tool.Name, ($sessionConflicts -join "; "))
+                Write-MuxxLine ("[!] {0,-14} Possible command conflict; User PATH only ({1})" -f $tool.Name, ($sessionConflicts -join "; ")) -ForegroundColor Yellow
                 $addToSession = $false
             }
             $commandIndex[$key] = $names
@@ -236,15 +236,13 @@ function Invoke-MuxxPathRepair {
                 $scope = if ($item.Persist) { "User PATH" } else { "session PATH only" }
                 "Would add to $($scope): $($item.Directory)"
             } elseif ($item.Persist) { "PATH repaired" } else { "Session PATH repaired" }
-            Write-Host ("[+] {0,-14} {1}" -f $item.Name, $status)
+            Write-MuxxLine ("[+] {0,-14} {1}" -f $item.Name, $status)
         }
-        Write-Host ""
-        Write-Host "SUMMARY"
-        Write-MuxxRule
+        Write-MuxxSection "Summary"
         $label = if ($mode -eq "--dry-run") { "Would repair" } else { "Repaired" }
-        Write-Host ("{0,-18}{1}" -f $label, $planned.Count)
-        Write-Host ("{0,-18}{1}" -f "Skipped", $skipped)
-        if ($backupPath) { Write-Host ("{0,-18}{1}" -f "Backup", $backupPath) }
+        Write-MuxxKeyValue $label $planned.Count
+        Write-MuxxKeyValue "Skipped" $skipped
+        if ($backupPath) { Write-MuxxKeyValue "Backup" $backupPath }
     } finally {
         if ($ownsLock) { $lock.ReleaseMutex() }
         if ($lock) { $lock.Dispose() }
@@ -394,9 +392,9 @@ function Show-MuxxPathAnalysis {
             if ($inUser) { $flags += "also in User" }
             if ($inMachine -or $inUser) { $overlap++ }
             $display = if ($row.Original -eq "") { "<empty>" } else { $row.Original }
-            Write-Host ("{0,3}. {1} [{2}]" -f $row.Position, $display, ($flags -join ", "))
+            Write-MuxxLine ("{0,3}. {1} [{2}]" -f $row.Position, $display, ($flags -join ", "))
         }
-        Write-Host ("{0} entries, {1} invalid, {2} unverified, {3} duplicate within scope, {4} shared with earlier scopes" -f
+        Write-MuxxLine ("{0} entries, {1} invalid, {2} unverified, {3} duplicate within scope, {4} shared with earlier scopes" -f
             $rows.Count, @($rows | Where-Object Status -EQ "Invalid").Count,
             @($rows | Where-Object Status -EQ "Unverified").Count, @($rows | Where-Object Duplicate).Count, $overlap)
     }
@@ -425,6 +423,9 @@ function Invoke-MuxxPathCommand {
         elseif ($flags.Count -eq 1 -and $flags[0] -eq "--undo") { "undo" }
     if (-not $mode -or @($options | Where-Object { $_ -eq "--machine" }).Count -gt 1) {
         throw "Usage: muxx path [--check] | muxx path --clean (--dry-run | --yes) [--machine] | muxx path --undo [--machine]"
+    }
+    if ((Get-MuxxOutput).Json -and $mode -ne "check") {
+        throw "--json is available for PATH analysis only."
     }
 
     Write-MuxxHeader "PATH Analysis and Cleanup"
@@ -460,7 +461,7 @@ function Invoke-MuxxPathCommand {
             }
             Set-MuxxStoredPathValue $scope $backup.Before $backup.Kind
             Rename-Item -LiteralPath $file.FullName -NewName ($file.BaseName + ".undone.json")
-            Write-Host "$scope PATH restored. Open a new terminal to refresh its PATH."
+            Write-MuxxLine "$scope PATH restored. Open a new terminal to refresh its PATH."
             return
         }
 
@@ -468,7 +469,9 @@ function Invoke-MuxxPathCommand {
         $user = Get-MuxxStoredPathState "User"
         $analysis = Get-MuxxPathAnalysis $machine $user -IncludeProcess:($mode -eq "check")
         if ($mode -eq "check") {
-            Show-MuxxPathAnalysis $analysis
+            if ((Get-MuxxOutput).Json) {
+                Write-MuxxJson "path" @{scopes=$analysis}
+            } else { Show-MuxxPathAnalysis $analysis }
             return
         }
 
@@ -476,15 +479,15 @@ function Invoke-MuxxPathCommand {
         $removed = @($plan | Where-Object Reason)
         $unverified = @($plan | Where-Object { $_.Row.Status -eq "Unverified" }).Count
         foreach ($item in $removed) {
-            Write-Host ("[{0} #{1}] {2} ({3})" -f $scope, $item.Row.Position, $item.Row.Original, $item.Reason)
+            Write-MuxxLine ("[{0} #{1}] {2} ({3})" -f $scope, $item.Row.Position, $item.Row.Original, $item.Reason)
         }
-        if ($unverified) { Write-Host "$unverified unverified $scope PATH entries kept for manual review." }
+        if ($unverified) { Write-MuxxLine "$unverified unverified $scope PATH entries kept for manual review." }
         if ($mode -eq "dry-run") {
-            Write-Host "Would remove $($removed.Count) entries from $scope PATH."
+            Write-MuxxLine "Would remove $($removed.Count) entries from $scope PATH."
             return
         }
         if (-not $removed.Count) {
-            Write-Host "No $scope PATH changes needed."
+            Write-MuxxLine "No $scope PATH changes needed."
             return
         }
 
@@ -509,9 +512,9 @@ function Invoke-MuxxPathCommand {
         [ordered]@{Scope=$scope; Before=$before.Value; After=$after; Kind=$before.Kind} |
             ConvertTo-Json | Set-Content -LiteralPath $backupPath -Encoding UTF8
         Set-MuxxStoredPathValue $scope $after $before.Kind
-        Write-Host "Removed $($removed.Count) entries from $scope PATH."
-        Write-Host "Backup: $backupPath"
-        Write-Host "Open a new terminal to refresh its PATH."
+        Write-MuxxLine "Removed $($removed.Count) entries from $scope PATH."
+        Write-MuxxLine "Backup: $backupPath"
+        Write-MuxxLine "Open a new terminal to refresh its PATH."
     } finally {
         if ($ownsLock) { $lock.ReleaseMutex() }
         if ($lock) { $lock.Dispose() }
@@ -523,24 +526,22 @@ function Show-MuxxSystem {
     try {
         $s = Get-MuxxSystemSummary
     } catch {
-        Write-Host "System information unavailable: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-MuxxLine "System information unavailable: $($_.Exception.Message)" -ForegroundColor Yellow
         return
     }
     foreach($row in @(
         @("Windows",$s.Windows),@("CPU",$s.CPU),@("Memory",$s.Memory),
         @("Uptime",$s.Uptime),@("Host",$s.Host),@("User",$s.User),@("PowerShell",$s.PowerShell)
     )){
-        Write-Host ($row[0].PadRight(18)) -ForegroundColor DarkGray -NoNewline
-        Write-Host $row[1]
+        Write-MuxxKeyValue $row[0] $row[1]
     }
-    Write-Host ""
 }
 function Show-MuxxHelp {
     $f=Join-Path $script:MuxxRoot "help.txt"
     if (Test-Path -LiteralPath $f) {
-        Write-Host "MUXX-CLI v$script:MuxxVersion"
-        Write-Host ""
-        Get-Content -LiteralPath $f | ForEach-Object { Write-Host $_ }
+        Write-MuxxHeader
+        Write-MuxxLine ""
+        Get-Content -LiteralPath $f | ForEach-Object { Write-MuxxLine $_ }
     } else {
         Write-MuxxError "help.txt is missing."
     }
@@ -548,44 +549,40 @@ function Show-MuxxHelp {
 function Show-MuxxInfo {
     Write-MuxxHeader "Debug Info"
     Write-MuxxSection "MUXX Installation"
-    Write-Host ("Version".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host "v$script:MuxxVersion"
-    Write-Host ("Root".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host $script:MuxxRoot
-    Write-Host ""
+    Write-MuxxKeyValue "Version" "v$script:MuxxVersion"
+    Write-MuxxKeyValue "Root" $script:MuxxRoot
     Write-MuxxSection "Source Files"
     foreach($f in @("src\output.ps1","src\utils.ps1","src\registry.ps1","src\checker.ps1","src\installer.ps1","src\updater.ps1","src\doc.ps1","src\doctor.ps1","src\commands.ps1","help.txt")){
         $path=Join-Path $script:MuxxRoot $f
         $exists=Test-Path -LiteralPath $path
-        Write-Host ($f.PadRight(28)) -ForegroundColor DarkGray -NoNewline
-        if($exists){Write-Host "OK" -ForegroundColor Green}else{Write-Host "MISSING" -ForegroundColor Red}
+        if($exists){Write-MuxxKeyValue $f "OK" -ForegroundColor Green}else{Write-MuxxKeyValue $f "MISSING" -ForegroundColor Red}
     }
-    Write-Host ""
     Write-MuxxSection "PowerShell Environment"
-    Write-Host ("PS Version".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host $PSVersionTable.PSVersion.ToString()
-    Write-Host ("PS Edition".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host $PSVersionTable.PSEdition
+    Write-MuxxKeyValue "PS Version" $PSVersionTable.PSVersion.ToString()
+    Write-MuxxKeyValue "PS Edition" $PSVersionTable.PSEdition
     try{
         $policy=Get-ExecutionPolicy
-        Write-Host ("Exec Policy".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host $policy
+        Write-MuxxKeyValue "Exec Policy" $policy
     }catch{
-        Write-Host ("Exec Policy".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host "unknown" -ForegroundColor Yellow
+        Write-MuxxKeyValue "Exec Policy" "unknown" -ForegroundColor Yellow
     }
-    Write-Host ("Interactive".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host (Test-MuxxInteractive)
-    Write-Host ""
+    Write-MuxxKeyValue "Interactive" (Test-MuxxInteractive)
     Write-MuxxSection "PATH"
     $pathEntries=@($env:Path -split ";" | Where-Object{$_})
     $muxxInPath=$pathEntries -contains $script:MuxxRoot
-    Write-Host ("MUXX in PATH".PadRight(18)) -ForegroundColor DarkGray -NoNewline
-    if($muxxInPath){Write-Host "Yes" -ForegroundColor Green}else{Write-Host "No" -ForegroundColor Yellow}
-    Write-Host ("PATH entries".PadRight(18)) -ForegroundColor DarkGray -NoNewline; Write-Host $pathEntries.Count
+    if($muxxInPath){Write-MuxxKeyValue "MUXX in PATH" "Yes" -ForegroundColor Green}else{Write-MuxxKeyValue "MUXX in PATH" "No" -ForegroundColor Yellow}
+    Write-MuxxKeyValue "PATH entries" $pathEntries.Count
 }
 function Invoke-MuxxInstallCommand {
     param([string[]]$Arguments)
     $ids=@($Arguments|Where-Object{$_ -and -not $_.StartsWith("-")})
     if(-not $ids.Count){throw "No tool specified. Example: muxx install php"}
+    Write-MuxxHeader "Install"
     $completed=$true
     foreach($id in $ids){
         $tool=Find-MuxxTool $id
         if(-not $tool){
-            Write-Host "!  Unknown tool: $id" -ForegroundColor Yellow
+            Write-MuxxLine "!  Unknown tool: $id" -ForegroundColor Yellow
             $completed=$false
             continue
         }
@@ -606,22 +603,27 @@ function Invoke-MuxxInstallCommand {
 }
 function Invoke-MuxxQuickCheck {
     $sw=[Diagnostics.Stopwatch]::StartNew()
-    Write-MuxxHeader;Write-MuxxChecking;Show-MuxxSystem
+    Write-MuxxHeader "Environment Check"
+    if (-not (Get-MuxxOutput).Json) { Show-MuxxSystem }
     Write-MuxxSection "Core Tools"
     $tools=@(Get-MuxxToolRegistry|Where-Object Quick)
-    $results=Invoke-MuxxToolCheck -Tools $tools -ResolveVersion -TimeoutSeconds 2
-    $sw.Stop();Write-MuxxSummary $results $sw
+    $results=@(Invoke-MuxxToolCheck -Tools $tools -ResolveVersion -TimeoutSeconds 2)
+    $sw.Stop()
+    if ((Get-MuxxOutput).Json) {
+        Write-MuxxCheckJson "quick" $results $sw
+    } else { Write-MuxxSummary $results $sw }
 }
 function Invoke-MuxxCheckCommand {
     param([string[]]$Arguments)
     $sw=[Diagnostics.Stopwatch]::StartNew()
     $all=$Arguments -contains "--all"
     Write-MuxxHeader $(if($all){"Full Environment Check"}else{"Environment Check"})
-    Write-MuxxChecking $(if($all){"everything"}else{""})
+    $json=(Get-MuxxOutput).Json
+    $unknown=@()
     if($all){
-        Show-MuxxSystem
+        if (-not $json) { Show-MuxxSystem }
         $tools=@(Get-MuxxToolRegistry)
-        $results=Invoke-MuxxToolCheck -Tools $tools -ResolveVersion -ShowProgress -TimeoutSeconds 4
+        $results=@(Invoke-MuxxToolCheck -Tools $tools -ResolveVersion -ShowProgress -TimeoutSeconds 4)
     }else{
         $ids=@($Arguments|Where-Object{$_ -and -not $_.StartsWith("-")})
         if(-not $ids.Count){
@@ -630,12 +632,20 @@ function Invoke-MuxxCheckCommand {
         $tools=@()
         foreach($id in $ids){
             $t=Find-MuxxTool $id
-            if($t){$tools+=$t}else{Write-Host "!  Unknown tool: $id" -ForegroundColor Yellow}
+            if($t){$tools+=$t}else{
+                $unknown+=$id
+                Write-MuxxLine "!  Unknown tool: $id" -ForegroundColor Yellow
+            }
         }
         if(-not $tools.Count){throw "No known tools were selected."}
-        $results=Invoke-MuxxToolCheck -Tools $tools -ResolveVersion -ShowNext:(-not(Test-MuxxInteractive)) -TimeoutSeconds 3
+        $results=@(Invoke-MuxxToolCheck -Tools $tools -ResolveVersion -ShowNext:(-not(Test-MuxxInteractive)) -TimeoutSeconds 3)
     }
-    $sw.Stop();Write-MuxxSummary $results $sw
+    $sw.Stop()
+    if ($json) {
+        Write-MuxxCheckJson $(if ($all) {"all"} else {"selected"}) $results $sw $unknown
+        return
+    }
+    Write-MuxxSummary $results $sw
     if(-not $all){Invoke-MuxxInstallOffer $results}
 }
 function Invoke-MuxxWhereCommand {
@@ -647,38 +657,48 @@ function Invoke-MuxxWhereCommand {
     Write-MuxxHeader "Tool Location"
     $locations=Find-MuxxToolLocations -Tool $tool
     $r=Test-MuxxTool -Tool $tool -ResolveVersion -Locations $locations
+    if ((Get-MuxxOutput).Json) {
+        Write-MuxxJson "where" @{tool=($r | Select-Object Id,Name,Category,Status,Installed,Version,Path,Message,OnPath,Discovery,Repairable); locations=$locations}
+        return
+    }
     if($r.Installed){
         Write-MuxxToolResult $r
-        Write-Host "";Write-MuxxSection "Location"
-        Write-Host ("Executable".PadRight(18)) -ForegroundColor DarkGray -NoNewline;Write-Host $r.Path
-        Write-Host ("PATH entry".PadRight(18)) -ForegroundColor DarkGray -NoNewline;Write-Host (Split-Path -Parent $r.Path)
-        Write-Host ("Discovery".PadRight(18)) -ForegroundColor DarkGray -NoNewline;Write-Host $r.Discovery
+        Write-MuxxSection "Location"
+        Write-MuxxKeyValue "Executable" $r.Path
+        Write-MuxxKeyValue "PATH entry" (Split-Path -Parent $r.Path)
+        Write-MuxxKeyValue "Discovery" $r.Discovery
         if(-not $r.OnPath){
-            Write-Host ""
+            Write-MuxxLine ""
             $dirs = @($locations.Found | ForEach-Object { Split-Path -Parent $_.Source } | Select-Object -Unique)
             if ($dirs.Count -gt 1) {
-                Write-Host "Other discovered locations:" -ForegroundColor DarkGray
-                $locations.Found | Select-Object -Skip 1 | ForEach-Object { Write-Host "- $($_.Source)" }
+                Write-MuxxLine "Other discovered locations:" -ForegroundColor DarkGray
+                $locations.Found | Select-Object -Skip 1 | ForEach-Object { Write-MuxxLine "- $($_.Source)" }
             }
-            if ($r.Repairable -and $dirs.Count -eq 1) { Write-Host "Next: muxx repair --path --dry-run" -ForegroundColor DarkGray }
-            else { Write-Host "PATH changes require manual review for this tool." -ForegroundColor DarkGray }
+            if ($r.Repairable -and $dirs.Count -eq 1) { Write-MuxxLine "Next: muxx repair --path --dry-run" -ForegroundColor DarkGray }
+            else { Write-MuxxLine "PATH changes require manual review for this tool." -ForegroundColor DarkGray }
         }
     }else{
-        Write-Host $tool.Name
-        Write-Host ""
-        Write-Host "$([char]0x2717) Not installed" -ForegroundColor Red
-        Write-Host ""
-        Write-Host "Search paths checked:" -ForegroundColor DarkGray
+        Write-MuxxStatus "NotInstalled" $tool.Name
+        Write-MuxxSection "Search paths checked"
         foreach($source in $locations.Checked){
-            Write-Host "- $source"
+            Write-MuxxLine "- $source"
         }
-        Write-Host ""
-        Write-Host "Next: muxx install $($tool.Id)" -ForegroundColor DarkGray
+        Write-MuxxLine ""
+        Write-MuxxLine "Next: muxx install $($tool.Id)" -ForegroundColor DarkGray
     }
 }
 function Invoke-MuxxCommand {
-    param([string]$Command,[string[]]$Arguments)
+    param([string]$Command,[string[]]$Arguments,[switch]$PlainOutput)
+    $options=@(@($Command) + @($Arguments) | Where-Object { $_ })
+    Initialize-MuxxOutput -Json:("--json" -in $options) -NoColor:("--no-color" -in $options) `
+        -Color:("--color" -in $options) -Ascii:("--ascii" -in $options) -Plain:$PlainOutput
+    $options=@($options | Where-Object { $_ -notin "--json","--no-color","--color","--ascii" })
+    $Command=if($options.Count){$options[0]}
+    $Arguments=@($options | Select-Object -Skip 1)
     $c=if($Command){$Command.ToLowerInvariant()}else{""}
+    if ((Get-MuxxOutput).Json -and $c -notin "","check","where","path") {
+        throw "--json is available for check, where and PATH analysis."
+    }
     switch($c){
         ""{Invoke-MuxxQuickCheck}
         "check"{Invoke-MuxxCheckCommand $Arguments}
@@ -692,9 +712,9 @@ function Invoke-MuxxCommand {
         "help"{Show-MuxxHelp}
         "--help"{Show-MuxxHelp}
         "-h"{Show-MuxxHelp}
-        "version"{Write-Host "MUXX-CLI v$script:MuxxVersion"}
-        "--version"{Write-Host "MUXX-CLI v$script:MuxxVersion"}
-        "-v"{Write-Host "MUXX-CLI v$script:MuxxVersion"}
+        "version"{Write-MuxxLine "MUXX-CLI v$script:MuxxVersion"}
+        "--version"{Write-MuxxLine "MUXX-CLI v$script:MuxxVersion"}
+        "-v"{Write-MuxxLine "MUXX-CLI v$script:MuxxVersion"}
         "info"{Show-MuxxInfo}
         "--info"{Show-MuxxInfo}
         default{throw "Unknown command: $Command. Run 'muxx help'."}
