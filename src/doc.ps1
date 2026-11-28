@@ -37,7 +37,10 @@ function Invoke-MuxxDoc {
     [void]$sb.AppendLine("| Uptime | $(Format-MuxxMdCell $sys.Uptime) |")
     [void]$sb.AppendLine("| Host | $(Format-MuxxMdCell $sys.Host) |")
     [void]$sb.AppendLine("| User | $(Format-MuxxMdCell $sys.User) |")
-    [void]$sb.AppendLine("| PowerShell | v$(Format-MuxxMdCell $sys.PowerShell) |")
+    $ps = Get-MuxxPowerShellSummary
+    [void]$sb.AppendLine("| PS Runtime | $(Format-MuxxMdCell $ps.Runtime) |")
+    if ($ps.Windows) { [void]$sb.AppendLine("| Windows PS | $(Format-MuxxMdCell $ps.Windows) |") }
+    if ($ps.Core7.Count) { [void]$sb.AppendLine("| PowerShell 7 | $(Format-MuxxMdCell ($ps.Core7 -join ', ')) |") }
     [void]$sb.AppendLine("")
     [void]$sb.AppendLine("## Tools")
     [void]$sb.AppendLine("")

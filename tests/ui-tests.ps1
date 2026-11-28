@@ -3,7 +3,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root "src\output.ps1")
-$script:MuxxVersion = "1.0.7"
+$script:MuxxVersion = "1.0.8"
 
 Initialize-MuxxOutput -NoColor -Ascii
 if ((Get-MuxxOutput).Color -or (Get-MuxxGlyph Success) -ne "+") { throw "Plain output options were ignored." }
@@ -28,6 +28,12 @@ if ($missing[0].MessageData.ForegroundColor -ne [ConsoleColor]::Yellow -or
     $success[0].MessageData.ForegroundColor -ne [ConsoleColor]::Green -or
     $failed[0].MessageData.ForegroundColor -ne [ConsoleColor]::Red) {
     throw "Semantic status colors do not match the terminal palette."
+}
+$stopwatch = [Diagnostics.Stopwatch]::StartNew()
+$summary = @(Write-MuxxSummary @() $stopwatch 6>&1)
+$zeroWarnings = $summary | Where-Object { $_.MessageData.Message -eq "0 warnings" } | Select-Object -First 1
+if (-not $zeroWarnings -or $zeroWarnings.MessageData.ForegroundColor -ne [ConsoleColor]::Gray) {
+    throw "The zero-warning summary must use a neutral color."
 }
 
 $cli = Join-Path $root "muxx.cmd"

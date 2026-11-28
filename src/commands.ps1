@@ -527,14 +527,20 @@ function Show-MuxxSystem {
         $s = Get-MuxxSystemSummary
     } catch {
         Write-MuxxLine "System information unavailable: $($_.Exception.Message)" -ForegroundColor Yellow
-        return
+        $s = $null
     }
-    foreach($row in @(
-        @("Windows",$s.Windows),@("CPU",$s.CPU),@("Memory",$s.Memory),
-        @("Uptime",$s.Uptime),@("Host",$s.Host),@("User",$s.User),@("PowerShell",$s.PowerShell)
-    )){
-        Write-MuxxKeyValue $row[0] $row[1]
+    if ($s) {
+        foreach ($label in "Windows","CPU","Memory","Uptime","Host","User") {
+            Write-MuxxKeyValue $label $s.$label
+        }
     }
+    Show-MuxxPowerShellSummary
+}
+function Show-MuxxPowerShellSummary {
+    $ps = Get-MuxxPowerShellSummary
+    Write-MuxxKeyValue "PS Runtime" $ps.Runtime
+    if ($ps.Windows) { Write-MuxxKeyValue "Windows PS" $ps.Windows }
+    if ($ps.Core7.Count) { Write-MuxxKeyValue "PowerShell 7" ($ps.Core7 -join ", ") }
 }
 function Show-MuxxHelp {
     $f=Join-Path $script:MuxxRoot "help.txt"
@@ -558,7 +564,7 @@ function Show-MuxxInfo {
         if($exists){Write-MuxxKeyValue $f "OK" -ForegroundColor Green}else{Write-MuxxKeyValue $f "MISSING" -ForegroundColor Red}
     }
     Write-MuxxSection "PowerShell Environment"
-    Write-MuxxKeyValue "PS Version" $PSVersionTable.PSVersion.ToString()
+    Show-MuxxPowerShellSummary
     Write-MuxxKeyValue "PS Edition" $PSVersionTable.PSEdition
     try{
         $policy=Get-ExecutionPolicy
@@ -674,8 +680,8 @@ function Invoke-MuxxWhereCommand {
                 Write-MuxxLine "Other discovered locations:" -ForegroundColor DarkGray
                 $locations.Found | Select-Object -Skip 1 | ForEach-Object { Write-MuxxLine "- $($_.Source)" }
             }
-            if ($r.Repairable -and $dirs.Count -eq 1) { Write-MuxxLine "Next: muxx repair --path --dry-run" -ForegroundColor DarkGray }
-            else { Write-MuxxLine "PATH changes require manual review for this tool." -ForegroundColor DarkGray }
+            if ($r.Repairable -and $dirs.Count -eq 1) { Write-MuxxLine "Next: muxx repair --path --dry-run" }
+            else { Write-MuxxLine "PATH changes require manual review for this tool." }
         }
     }else{
         Write-MuxxStatus "NotInstalled" $tool.Name
@@ -684,7 +690,7 @@ function Invoke-MuxxWhereCommand {
             Write-MuxxLine "- $source"
         }
         Write-MuxxLine ""
-        Write-MuxxLine "Next: muxx install $($tool.Id)" -ForegroundColor DarkGray
+        Write-MuxxLine "Next: muxx install $($tool.Id)"
     }
 }
 function Invoke-MuxxCommand {

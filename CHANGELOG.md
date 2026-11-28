@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.8
+
+- Prefer PowerShell 7 in the CMD launcher, including standard installations outside PATH.
+- Show the active PowerShell runtime separately from discovered installed versions.
+- Improve contrast and detect Unicode separately from color support.
+- Re-run the installer once on existing installations to pick up the new launcher.
+
 ## 1.0.7
 
 - Unify terminal headers, status tables, summaries, and the environment coverage bar.

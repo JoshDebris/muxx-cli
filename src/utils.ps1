@@ -98,6 +98,55 @@ function Read-MuxxVersionChoice {
     Write-MuxxLine "Invalid choice, using recommended version." -ForegroundColor Yellow
     return $Versions[0]
 }
+function Get-MuxxPowerShellSummary {
+    $runtime = $PSVersionTable.PSVersion.ToString()
+    $windowsVersion = $null
+    if ($PSVersionTable.PSEdition -eq "Desktop") {
+        $windowsVersion = $runtime
+    } elseif ($env:SystemRoot -and
+        (Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") -PathType Leaf)) {
+        $engine = Get-ItemProperty -LiteralPath "HKLM:\SOFTWARE\Microsoft\PowerShell\3\PowerShellEngine" -ErrorAction SilentlyContinue
+        if ($engine -and $engine.PSObject.Properties["PowerShellVersion"]) {
+            $windowsVersion = [string]$engine.PowerShellVersion
+            # The registry can retain the base revision after Windows services the engine DLL.
+            $registered = $null
+            $assembly = Join-Path $env:SystemRoot "Microsoft.NET\assembly\GAC_MSIL\System.Management.Automation\v4.0_3.0.0.0__31bf3856ad364e35\System.Management.Automation.dll"
+            if ([version]::TryParse($windowsVersion, [ref]$registered) -and
+                $registered.Major -eq 5 -and $registered.Minor -eq 1 -and
+                (Test-Path -LiteralPath $assembly -PathType Leaf -ErrorAction SilentlyContinue)) {
+                try {
+                    $file = [Diagnostics.FileVersionInfo]::GetVersionInfo($assembly)
+                    if ($file.FileBuildPart -eq $registered.Build -and $file.FilePrivatePart -ge $registered.Revision) {
+                        $windowsVersion = "5.1.$($file.FileBuildPart).$($file.FilePrivatePart)"
+                    }
+                } catch {}
+            }
+        }
+    }
+
+    $versions = @(
+        if ($PSVersionTable.PSVersion.Major -eq 7) { $runtime }
+        $candidates = @(
+            Get-Command pwsh.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source }
+            foreach ($parent in $env:ProgramW6432, $env:ProgramFiles, [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")) {
+                if ($parent) { Join-Path $parent "PowerShell\7\pwsh.exe" }
+            }
+            Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\PowerShellCore\InstalledVersions\*" -ErrorAction SilentlyContinue |
+                ForEach-Object {
+                    $location = $_.PSObject.Properties["InstallLocation"]
+                    if ($location -and $location.Value) { Join-Path $location.Value "pwsh.exe" }
+                }
+        )
+        foreach ($candidate in ($candidates | Sort-Object -Unique)) {
+            if (Test-Path -LiteralPath $candidate -PathType Leaf -ErrorAction SilentlyContinue) {
+                try { $file = [Diagnostics.FileVersionInfo]::GetVersionInfo($candidate) } catch { continue }
+                if ($file.ProductVersion -match '^7\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?=\s|\+|$)') { $Matches[0] }
+            }
+        }
+    ) | Select-Object -Unique
+    [pscustomobject]@{Runtime=$runtime; Windows=$windowsVersion; Core7=@($versions | Where-Object { $_ })}
+}
+
 function Get-MuxxSystemSummary {
     $os=Get-CimInstance Win32_OperatingSystem
     $cpu=Get-CimInstance Win32_Processor|Select-Object -First 1
@@ -110,6 +159,5 @@ function Get-MuxxSystemSummary {
         Uptime="{0}d {1}h {2}m" -f $up.Days,$up.Hours,$up.Minutes
         Host=$env:COMPUTERNAME
         User=$env:USERNAME
-        PowerShell=$PSVersionTable.PSVersion.ToString()
     }
 }

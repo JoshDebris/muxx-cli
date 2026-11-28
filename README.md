@@ -81,6 +81,17 @@ manual review, and the rest of Cmder's shell environment is left to Cmder.
 
 ## Terminal output
 
+`muxx.cmd` uses `pwsh.exe` from PATH or the standard PowerShell 7
+installation location, then falls back to Windows PowerShell 5.1. The
+wrapper loads no profiles. The System and Info views distinguish the running
+engine from the versions discovered through executable or registry metadata.
+Windows PowerShell may report its registered version when MUXX runs under
+PowerShell 7.
+
+If you are upgrading an installed copy to v1.0.8, run the installer once
+to replace the existing launcher. Self-updates keep the running batch file
+in place. The launcher in the extracted ZIP is ready to use.
+
 MUXX uses native PowerShell console colors. Cyan accents the header and
 coverage bar, green marks installed tools, yellow marks missing tools,
 dark yellow marks warnings, and red marks errors.

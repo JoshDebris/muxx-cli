@@ -1,4 +1,5 @@
 Usage
+  muxx.cmd              Prefer PowerShell 7 and fall back to Windows PowerShell
   muxx                  Run quick environment check
   muxx check <tool...>  Check one or more specific tools
   muxx check --all      Check all known tools

@@ -13,14 +13,15 @@ function Initialize-MuxxOutput {
             -not ([Environment]::GetCommandLineArgs() -icontains "-NonInteractive")
         $interactive = $consoleOutput -and [Console]::WindowWidth -gt 0 -and
             ($env:TERM -ne "dumb" -or $env:WT_SESSION -or $env:ConEmuPID)
-        $unicode = $interactive -and [Console]::OutputEncoding.CodePage -eq 65001
     } catch {}
+    try { $unicode = $consoleOutput -and [Console]::OutputEncoding.CodePage -eq 65001 } catch {}
     $script:MuxxOutput = [pscustomobject]@{
         Interactive = $interactive
         # Write-Host uses native console colors and does not require ANSI or a TERM setting.
         Color = $consoleOutput -and -not $NoColor -and ($Color -or -not $env:NO_COLOR)
         Unicode = $unicode -and -not $Ascii
         Json = [bool]$Json
+        Style = (Get-Variable -Name PSStyle -ValueOnly -ErrorAction SilentlyContinue)
     }
 }
 
@@ -41,7 +42,16 @@ function Write-MuxxLine {
     $outputMode = Get-MuxxOutput
     if ($outputMode.Json) { return }
     if ($outputMode.Color -and $PSBoundParameters.ContainsKey("ForegroundColor")) {
-        Write-Host $Text -ForegroundColor $ForegroundColor -NoNewline:$NoNewline
+        $style = $outputMode.Style
+        if ($style -and $style.OutputRendering -eq "PlainText") {
+            try {
+                # PowerShell 7 also interprets NO_COLOR. Honor MUXX's explicit override.
+                $style.OutputRendering = "Ansi"
+                Write-Host $Text -ForegroundColor $ForegroundColor -NoNewline:$NoNewline
+            } finally { $style.OutputRendering = "PlainText" }
+        } else {
+            Write-Host $Text -ForegroundColor $ForegroundColor -NoNewline:$NoNewline
+        }
     } else {
         Write-Host $Text -NoNewline:$NoNewline
     }
@@ -65,10 +75,10 @@ function Write-MuxxHeader {
         Write-MuxxLine $title -ForegroundColor Cyan
     } elseif ($title.Length + $Subtitle.Length + 5 -le (Get-MuxxWidth)) {
         Write-MuxxLine $title -ForegroundColor Cyan -NoNewline
-        Write-MuxxLine "  /  $Subtitle" -ForegroundColor DarkGray
+        Write-MuxxLine "  /  $Subtitle" -ForegroundColor Gray
     } else {
         Write-MuxxLine $title -ForegroundColor Cyan
-        Write-MuxxLine $Subtitle -ForegroundColor DarkGray
+        Write-MuxxLine $Subtitle -ForegroundColor Gray
     }
 }
 
@@ -83,10 +93,10 @@ function Write-MuxxKeyValue {
     $width = Get-MuxxWidth
     $column = [Math]::Min(18, [Math]::Max(8, [int]($width / 3)))
     if ($Label.Length -ge $column -or $column + ([string]$Value).Length -gt $width) {
-        Write-MuxxLine $Label -ForegroundColor DarkGray
+        Write-MuxxLine $Label -ForegroundColor Gray
         $text = "  $Value"
     } else {
-        Write-MuxxLine ($Label.PadRight($column)) -ForegroundColor DarkGray -NoNewline
+        Write-MuxxLine ($Label.PadRight($column)) -ForegroundColor Gray -NoNewline
         $text = [string]$Value
     }
     if ($PSBoundParameters.ContainsKey("ForegroundColor")) {
@@ -108,7 +118,7 @@ function Write-MuxxStatus {
     if ($compact) {
         Write-MuxxLine $label -ForegroundColor $layout.Color
         Write-MuxxLine "  $($layout.Text)" -ForegroundColor $layout.Color
-        if ($Detail) { Write-MuxxLine "  $Detail" -ForegroundColor DarkGray }
+        if ($Detail) { Write-MuxxLine "  $Detail" }
         return
     }
     Write-MuxxLine "$(Get-MuxxGlyph $layout.Glyph) " -ForegroundColor $layout.Color -NoNewline
@@ -117,10 +127,10 @@ function Write-MuxxStatus {
         Write-MuxxLine $layout.Text -ForegroundColor $layout.Color
     } elseif ($column + 15 + $Detail.Length -le $width) {
         Write-MuxxLine ($layout.Text.PadRight(15)) -ForegroundColor $layout.Color -NoNewline
-        Write-MuxxLine $Detail -ForegroundColor DarkGray
+        Write-MuxxLine $Detail
     } else {
         Write-MuxxLine $layout.Text -ForegroundColor $layout.Color
-        Write-MuxxLine "  $Detail" -ForegroundColor DarkGray
+        Write-MuxxLine "  $Detail"
     }
 }
 
@@ -177,7 +187,8 @@ function Write-MuxxSummary {
     Write-MuxxSection "Summary"
     Write-MuxxLine "$($summary.installed) installed" -ForegroundColor Green -NoNewline
     Write-MuxxLine "  /  " -ForegroundColor DarkGray -NoNewline
-    Write-MuxxLine "$($summary.warnings) warnings" -ForegroundColor DarkYellow -NoNewline
+    $warningColor = if ($summary.warnings) { "DarkYellow" } else { "Gray" }
+    Write-MuxxLine "$($summary.warnings) warnings" -ForegroundColor $warningColor -NoNewline
     Write-MuxxLine "  /  " -ForegroundColor DarkGray -NoNewline
     Write-MuxxLine "$($summary.missing) missing" -ForegroundColor Yellow
     $cells = [Math]::Min(12, [Math]::Max(4, (Get-MuxxWidth)-27))
@@ -189,7 +200,7 @@ function Write-MuxxSummary {
     if ($filled) { Write-MuxxLine ($fullCell * $filled) -ForegroundColor Cyan -NoNewline }
     if ($filled -lt $cells) { Write-MuxxLine ($emptyCell * ($cells-$filled)) -ForegroundColor DarkGray -NoNewline }
     Write-MuxxLine "] $($summary.coverage)%" -NoNewline
-    Write-MuxxLine ("  /  {0:N2}s" -f $summary.elapsedSeconds) -ForegroundColor DarkGray
+    Write-MuxxLine ("  /  {0:N2}s" -f $summary.elapsedSeconds) -ForegroundColor Gray
 }
 
 function Write-MuxxJson {
