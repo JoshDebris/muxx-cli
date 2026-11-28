@@ -3,7 +3,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root "src\output.ps1")
-. (Join-Path $root "src\repair.ps1")
+. (Join-Path $root "src\commands.ps1")
 $script:MuxxVersion = "1.0.4"
 
 function Get-MuxxUserPathState {

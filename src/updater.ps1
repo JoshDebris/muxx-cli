@@ -13,23 +13,6 @@ function Invoke-MuxxUpdate {
     $dir        = $script:MuxxRoot
     $current    = $script:MuxxVersion
 
-    $files = @(
-        "muxx.ps1",
-        "muxx.cmd",
-        "help.txt",
-        "uninstall.ps1",
-        "src/output.ps1",
-        "src/utils.ps1",
-        "src/registry.ps1",
-        "src/checker.ps1",
-        "src/installer.ps1",
-        "src/updater.ps1",
-        "src/doc.ps1",
-        "src/doctor.ps1",
-        "src/repair.ps1",
-        "src/commands.ps1"
-    )
-
     Write-Host ""
     Write-Host ("Current version".PadRight(20)) -ForegroundColor DarkGray -NoNewline
     Write-Host "v$current"
@@ -48,11 +31,12 @@ function Invoke-MuxxUpdate {
     Write-Host "Updating MUXX..." -ForegroundColor Yellow
     Write-Host ""
 
-    $base         = "https://raw.githubusercontent.com/$repository/refs/tags/v$latest"
-    $cacheBust    = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if ($latest -notmatch '^\d+\.\d+\.\d+$') {
+        throw "Invalid release version: $latest"
+    }
+    $archiveUrl = "https://github.com/$repository/archive/refs/tags/v$latest.zip"
     $prevProgress = $ProgressPreference
     $workDir = Join-Path $dir (".muxx-update-" + [guid]::NewGuid().ToString("N"))
-    $staging = Join-Path $workDir "staged"
     $backup = Join-Path $workDir "backup"
     $attempted = New-Object 'System.Collections.Generic.List[string]'
     $keepBackup = $false
@@ -69,10 +53,24 @@ function Invoke-MuxxUpdate {
         if (-not $ownsLock) { throw "Another update is already running." }
         $ProgressPreference = "SilentlyContinue"
 
+        New-Item -ItemType Directory -Path $workDir -ErrorAction Stop | Out-Null
+        $archive = Join-Path $workDir "release.zip"
+        $expanded = Join-Path $workDir "staged"
+        Invoke-WebRequest -Uri $archiveUrl -OutFile $archive -UseBasicParsing -ErrorAction Stop
+        Expand-Archive -LiteralPath $archive -DestinationPath $expanded -ErrorAction Stop
+        $roots = @(Get-ChildItem -LiteralPath $expanded -Directory -ErrorAction Stop)
+        if ($roots.Count -ne 1) { throw "Unexpected release archive layout." }
+        $staging = $roots[0].FullName
+        $source = Join-Path $staging "src"
+        $modules = @(Get-ChildItem -LiteralPath $source -File -Filter "*.ps1" -ErrorAction Stop)
+        if (-not $modules.Count) { throw "The release archive contains no MUXX modules." }
+        $files = @($modules | ForEach-Object { "src/$($_.Name)" }) + @("help.txt","uninstall.ps1","muxx.cmd","muxx.ps1")
+
         foreach ($f in $files) {
             $download = Join-Path $staging $f
-            New-Item -ItemType Directory -Path (Split-Path -Parent $download) -Force -ErrorAction Stop | Out-Null
-            Invoke-WebRequest -Uri "$base/$($f)?cb=$cacheBust" -OutFile $download -UseBasicParsing -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $download -PathType Leaf)) {
+                throw "Required release file is missing: $f"
+            }
             Unblock-File -LiteralPath $download -ErrorAction SilentlyContinue
         }
 

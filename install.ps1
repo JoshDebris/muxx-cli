@@ -19,7 +19,6 @@ $files=@(
     @{Source="src/updater.ps1";Target="src/updater.ps1"},
     @{Source="src/doc.ps1";Target="src/doc.ps1"},
     @{Source="src/doctor.ps1";Target="src/doctor.ps1"},
-    @{Source="src/repair.ps1";Target="src/repair.ps1"},
     @{Source="src/commands.ps1";Target="src/commands.ps1"}
 )
 try{

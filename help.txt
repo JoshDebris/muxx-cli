@@ -1,5 +1,3 @@
-MUXX-CLI v1.0.3
-
 Usage:
   muxx                  Run quick environment check
   muxx check <tool...>  Check one or more specific tools
