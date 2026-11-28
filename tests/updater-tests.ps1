@@ -21,13 +21,16 @@ function Copy-Item {
 
 $script:MuxxVersion = "1.0.4"
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
-foreach ($scenario in @("download", "replace", "success")) {
+foreach ($scenario in @("download", "replace", "success", "preserve-launcher")) {
     $script:MuxxRoot = Join-Path $tempRoot ("muxx-updater-test-" + [guid]::NewGuid().ToString("N"))
     try {
         New-Item -ItemType Directory -Path (Join-Path $script:MuxxRoot "src") -Force | Out-Null
         $entry = Join-Path $script:MuxxRoot "muxx.ps1"
         $utils = Join-Path $script:MuxxRoot "src\utils.ps1"
         $launcher = Join-Path $script:MuxxRoot "muxx.cmd"
+        if ($scenario -eq "preserve-launcher") {
+            Set-Content -LiteralPath $launcher -Value "existing launcher"
+        }
         $introduced = Join-Path $script:MuxxRoot "src\introduced.ps1"
         Set-Content -LiteralPath $entry, $utils -Value "old"
         $archiveRoot = Join-Path $script:MuxxRoot "muxx-cli-1.0.5"
@@ -41,11 +44,12 @@ foreach ($scenario in @("download", "replace", "success")) {
         $failure = $null
         try { Invoke-MuxxUpdate } catch { $failure = $_.Exception.Message }
 
-        if ($scenario -eq "success") {
+        if ($scenario -in "success", "preserve-launcher") {
             if ($failure) { throw $failure }
+            $expectedLauncher = if ($scenario -eq "preserve-launcher") { "existing launcher" } else { "new" }
             if ((Get-Content -LiteralPath $entry) -ne "new" -or (Get-Content -LiteralPath $utils) -ne "new" -or
-                -not (Test-Path -LiteralPath $launcher) -or (Get-Content -LiteralPath $introduced) -ne "new") {
-                throw "Update did not publish all files, including a newly introduced module"
+                (Get-Content -LiteralPath $launcher) -ne $expectedLauncher -or (Get-Content -LiteralPath $introduced) -ne "new") {
+                throw "Update did not install the new files or handle the launcher as expected"
             }
         } else {
             $expectedError = if ($scenario -eq "download") { "download" } else { "replacement" }

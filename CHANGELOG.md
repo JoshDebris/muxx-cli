@@ -2,6 +2,8 @@
 
 ## 1.0.6
 
+- Preserve the installed batch launcher during self-updates so cmd.exe can finish reading it.
+
 - Analyze Machine, User and Process PATH separately, including duplicates and unavailable entries.
 - Preview, back up, clean and undo User PATH changes. Machine cleanup requires an explicit scope and elevation.
 - Keep entries that cannot be safely verified, including network and unavailable-volume paths.

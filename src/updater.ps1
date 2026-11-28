@@ -74,6 +74,12 @@ function Invoke-MuxxUpdate {
             Unblock-File -LiteralPath $download -ErrorAction SilentlyContinue
         }
 
+        # cmd.exe can resume reading the running batch file after PowerShell exits.
+        # Keep the installed launcher and only restore it if it is missing.
+        if (Test-Path -LiteralPath (Join-Path $dir "muxx.cmd") -PathType Leaf) {
+            $files = @($files | Where-Object { $_ -ne "muxx.cmd" })
+        }
+
         foreach ($f in $files) {
             $target = Join-Path $dir $f
             if (Test-Path -LiteralPath $target -PathType Container) {
