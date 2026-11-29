@@ -2,6 +2,8 @@
 
 ## 1.0.8
 
+- Show a static Banner3-D wordmark on interactive quick and full checks when it fits.
+- Add `--no-banner` to keep the compact header.
 - Prefer PowerShell 7 in the CMD launcher, including standard installations outside PATH.
 - Show the active PowerShell runtime separately from discovered installed versions.
 - Improve contrast and detect Unicode separately from color support.

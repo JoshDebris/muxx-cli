@@ -18,6 +18,27 @@ if ($narrow -notmatch "MSBuild" -or $narrow -notmatch "Installed, but not on PAT
 
 $script:testWidth = 80
 $script:MuxxOutput.Color = $true
+$script:MuxxOutput.Interactive = $true
+$header = @(Write-MuxxHeader "Environment Check" -Banner 6>&1)
+if ($script:MuxxBanner.Count -ne 8 -or @($script:MuxxBanner | Where-Object Length -ne 63).Count -or
+    $header.Count -ne 10 -or $header[0].MessageData.ForegroundColor -ne [ConsoleColor]::Cyan -or
+    $header[8].ToString() -ne "MUXX-CLI v$script:MuxxVersion") {
+    throw "The banner dimensions, accent or version placement changed."
+}
+$script:MuxxOutput.Color = $false
+$monochrome = @(Write-MuxxHeader "Environment Check" -Banner 6>&1)
+if ($monochrome.Count -ne 10 -or $monochrome[0].MessageData.ForegroundColor -eq [ConsoleColor]::Cyan) {
+    throw "The monochrome banner is missing or colored."
+}
+$script:MuxxOutput.NoBanner = $true
+if (@(Write-MuxxHeader "Environment Check" -Banner 6>&1).Count -ne 2) { throw "--no-banner was ignored." }
+$script:MuxxOutput.NoBanner = $false
+$script:testWidth = 62
+if (@(Write-MuxxHeader "Environment Check" -Banner 6>&1).Count -ne 2) { throw "The banner overflowed a narrow terminal." }
+$script:testWidth = 80
+$script:MuxxOutput.Interactive = $false
+if (@(Write-MuxxHeader "Environment Check" -Banner 6>&1).Count -ne 2) { throw "Banner printed outside an interactive terminal." }
+$script:MuxxOutput.Color = $true
 $missing = @(Write-MuxxStatus "NotInstalled" "Tool" 6>&1)
 $warning = @(Write-MuxxStatus "Warning" "Tool" 6>&1)
 $success = @(Write-MuxxStatus "Installed" "Tool" 6>&1)
@@ -37,6 +58,10 @@ if (-not $zeroWarnings -or $zeroWarnings.MessageData.ForegroundColor -ne [Consol
 }
 
 $cli = Join-Path $root "muxx.cmd"
+$compact = @(& $cli --no-banner)
+if ($LASTEXITCODE -ne 0 -or $compact -contains $script:MuxxBanner[0] -or $compact[0] -notmatch '^MUXX-CLI v') {
+    throw "The quick check failed to accept --no-banner."
+}
 $plain = (& $cli check git --ascii --no-color) -join [Environment]::NewLine
 if ($LASTEXITCODE -ne 0 -or $plain -notmatch 'Coverage\s+\[[#.]+\]\s+\d+%' -or
     $plain.Contains([string][char]27) -or $plain.Contains([string][char]0x2713)) {

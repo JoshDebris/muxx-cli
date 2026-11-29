@@ -609,7 +609,7 @@ function Invoke-MuxxInstallCommand {
 }
 function Invoke-MuxxQuickCheck {
     $sw=[Diagnostics.Stopwatch]::StartNew()
-    Write-MuxxHeader "Environment Check"
+    Write-MuxxHeader "Environment Check" -Banner
     if (-not (Get-MuxxOutput).Json) { Show-MuxxSystem }
     Write-MuxxSection "Core Tools"
     $tools=@(Get-MuxxToolRegistry|Where-Object Quick)
@@ -623,7 +623,7 @@ function Invoke-MuxxCheckCommand {
     param([string[]]$Arguments)
     $sw=[Diagnostics.Stopwatch]::StartNew()
     $all=$Arguments -contains "--all"
-    Write-MuxxHeader $(if($all){"Full Environment Check"}else{"Environment Check"})
+    Write-MuxxHeader $(if($all){"Full Environment Check"}else{"Environment Check"}) -Banner:$all
     $json=(Get-MuxxOutput).Json
     $unknown=@()
     if($all){
@@ -697,8 +697,8 @@ function Invoke-MuxxCommand {
     param([string]$Command,[string[]]$Arguments,[switch]$PlainOutput)
     $options=@(@($Command) + @($Arguments) | Where-Object { $_ })
     Initialize-MuxxOutput -Json:("--json" -in $options) -NoColor:("--no-color" -in $options) `
-        -Color:("--color" -in $options) -Ascii:("--ascii" -in $options) -Plain:$PlainOutput
-    $options=@($options | Where-Object { $_ -notin "--json","--no-color","--color","--ascii" })
+        -Color:("--color" -in $options) -Ascii:("--ascii" -in $options) -Plain:$PlainOutput -NoBanner:("--no-banner" -in $options)
+    $options=@($options | Where-Object { $_ -notin "--json","--no-color","--color","--ascii","--no-banner" })
     $Command=if($options.Count){$options[0]}
     $Arguments=@($options | Select-Object -Skip 1)
     $c=if($Command){$Command.ToLowerInvariant()}else{""}

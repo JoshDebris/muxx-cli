@@ -20,6 +20,7 @@ Usage
   muxx help             Show this help
 
 Output options
+  --no-banner            Use the compact header for the quick and full checks
   --color                Enable colors in a terminal even if NO_COLOR is set
   --no-color             Disable terminal colors (also honors NO_COLOR)
   --ascii                Use ASCII status symbols and coverage bar

@@ -81,6 +81,12 @@ manual review, and the rest of Cmder's shell environment is left to Cmder.
 
 ## Terminal output
 
+The quick check and `muxx check --all` show the static `>_MUXX` banner
+when the interactive terminal has room for its 63 columns. Use
+`--no-banner` to keep the compact header. With colors disabled, the banner
+is monochrome. Redirected and JSON output use the compact layout or plain JSON.
+The artwork follows the [FIGlet Banner3-D font](https://www.figlet.org/cgi-bin/fontdb_example.cgi?font=banner3-D.flf).
+
 `muxx.cmd` uses `pwsh.exe` from PATH or the standard PowerShell 7
 installation location, then falls back to Windows PowerShell 5.1. The
 wrapper loads no profiles. The System and Info views distinguish the running

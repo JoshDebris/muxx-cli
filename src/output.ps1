@@ -1,8 +1,18 @@
 $script:MuxxOutput = $null
 $script:MuxxProgressLength = 0
+$script:MuxxBanner = @'
+'##::::::::::::::::'###:::'###'###:::'###:###::::###:###::::###
+. ##::::::::::::::: ####:'#### ###::: ###:.###::###::.###::###:
+:. ##:::::::::::::: ########## ###::: ###::.######::::.######::
+::. ##::::::::::::: ########## ###::: ###:::.####::::::.####:::
+:: ##:::::::::::::: ### ## ### ###::: ###:::######:::::######::
+: ##::::::::::::::: ###.:: ### ###::: ###::###:.###:::###:.###:
+ ##::::'########::: ###::: ###. ########::###:::.###:###:::.###
+..:::::.......:::::..:::::..:::.......::::.::::::..::..:::::..:
+'@ -split '\r?\n'
 
 function Initialize-MuxxOutput {
-    param([switch]$NoColor, [switch]$Ascii, [switch]$Json, [switch]$Plain, [switch]$Color)
+    param([switch]$NoColor, [switch]$Ascii, [switch]$Json, [switch]$Plain, [switch]$Color, [switch]$NoBanner)
     $consoleOutput = $false
     $interactive = $false
     $unicode = $false
@@ -21,6 +31,7 @@ function Initialize-MuxxOutput {
         Color = $consoleOutput -and -not $NoColor -and ($Color -or -not $env:NO_COLOR)
         Unicode = $unicode -and -not $Ascii
         Json = [bool]$Json
+        NoBanner = [bool]$NoBanner
         Style = (Get-Variable -Name PSStyle -ValueOnly -ErrorAction SilentlyContinue)
     }
 }
@@ -69,7 +80,15 @@ function Get-MuxxGlyph {
 }
 
 function Write-MuxxHeader {
-    param([string]$Subtitle)
+    param([string]$Subtitle, [switch]$Banner)
+    if ($Banner) {
+        $outputMode = Get-MuxxOutput
+        if ($outputMode.Interactive -and -not $outputMode.NoBanner -and (Get-MuxxWidth) -ge 63) {
+            foreach ($line in $script:MuxxBanner) {
+                Write-MuxxLine $line -ForegroundColor Cyan
+            }
+        }
+    }
     $title = "MUXX-CLI v$script:MuxxVersion"
     if (-not $Subtitle) {
         Write-MuxxLine $title -ForegroundColor Cyan
