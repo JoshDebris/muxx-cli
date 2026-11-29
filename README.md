@@ -1,3 +1,5 @@
+![MUXX-CLI v1.0.8 environment check in Cmder](assets/muxx-cli-screenshot.png)
+
 # MUXX-CLI
 
 Fast developer environment diagnostics for Windows.
